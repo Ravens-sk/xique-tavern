@@ -9,6 +9,7 @@
 导进一张角色卡，选个模型，就能开始跟 AI 演故事。
 
 ![界面](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E5%85%A8%E4%B8%AD%E6%96%87-f5c518)
+![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1.0.0-0969da)
 ![数据](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-%E5%8F%AA%E5%AD%98%E8%87%AA%E5%B7%B1%E7%94%B5%E8%84%91-4caf50)
 ![运行](https://img.shields.io/badge/%E8%BF%90%E8%A1%8C-%E5%8F%8C%E5%87%BB%E5%B0%B1%E8%83%BD%E7%94%A8-0969da)
 ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows-0078d4)

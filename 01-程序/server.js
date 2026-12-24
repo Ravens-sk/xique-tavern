@@ -15,6 +15,10 @@ const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
 const CFG_FILE = path.join(ROOT, 'config.json');
 const PORT = Number(process.env.PORT || process.argv[2] || 8787);
+const APP_VERSION = (() => {
+  try { return fs.readFileSync(path.join(ROOT, '..', 'VERSION'), 'utf8').trim(); }
+  catch (e) { return '0.0.0'; }
+})();
 
 const DEFAULTS = {
   provider: 'magpie',
@@ -454,7 +458,8 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/backup' && req.method === 'GET') return listBackups(res);
     if (u.pathname === '/api/save' && req.method === 'POST') { const b = await readBody(req); return b.contentBase64 ? saveBinaryToDisk(res, b) : saveToDisk(res, b); }
     if (u.pathname === '/api/chat' && req.method === 'POST') return await chat(res, await readBody(req));
-    if (u.pathname === '/api/health') return json(res, { ok: true, port: PORT });
+    if (u.pathname === '/api/health') return json(res, { ok: true, port: PORT, version: APP_VERSION });
+    if (u.pathname === '/api/version' && req.method === 'GET') return json(res, { version: APP_VERSION });
     return serveStatic(res, u.pathname, req.method);
   } catch (e) {
     if (!res.headersSent) return json(res, { error: String(e.message || e) }, 500);

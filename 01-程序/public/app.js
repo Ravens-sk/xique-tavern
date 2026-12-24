@@ -1,4 +1,4 @@
-﻿import {
+import {
   extractCardFromPng,
   normalizeCard,
   normalizeWorldInfo,
@@ -44,6 +44,7 @@ const FALLBACK_CFG = {
 let CFG = Object.assign({}, FALLBACK_CFG);
 let chars = [];
 let activeId = null;
+let APP_VERSION = '1.0.0';
 let messages = [];
 let streaming = false;
 let abortCtl = null;
@@ -64,6 +65,10 @@ async function boot() {
   bindEvents();
   window.__boot = window.__boot === 'ui' ? 'events' : window.__boot;
   await loadCfg();
+  try {
+    const hv = await (await fetch('/api/health')).json();
+    if (hv && hv.version) APP_VERSION = hv.version;
+  } catch (e) { /* 用默认版本号 */ }
   window.__boot = 'cfg';
   loadChars();
   loadGroups();
@@ -1973,7 +1978,7 @@ function updateLayoutInfo() {
   const bubble = document.querySelector('.bubble');
   const w = msg ? Math.round(msg.getBoundingClientRect().width) : 0;
   const bw = bubble ? Math.round(bubble.getBoundingClientRect().width) : 0;
-  el.textContent = `窗口 ${window.innerWidth}×${window.innerHeight} · DPR ${window.devicePixelRatio} · 消息 ${w}px / 气泡 ${bw}px · 前端 v=${BUILD}`;
+  el.textContent = `喜鹊酒馆 v${APP_VERSION} · 窗口 ${window.innerWidth}×${window.innerHeight} · DPR ${window.devicePixelRatio} · 消息 ${w}px / 气泡 ${bw}px · 前端 v=${BUILD}`;
 }
 
 function openDrawer(on) {

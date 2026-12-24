@@ -1,0 +1,2 @@
+程序本体，别动。
+喜鹊酒馆.exe 双击启动；server.js 是服务；public 是前端（app.js/index.html/style.css）；runtime 里是自带的 node；config.json 存上游地址和采样参数。

@@ -1,0 +1,19 @@
+{
+  "provider": "magpie",
+  "baseURL": "http://127.0.0.1:3425",
+  "chatPath": "/chat/completions",
+  "apiKey": "",
+  "model": "",
+  "modelIfEmpty": "auto",
+  "extraHeaders": {},
+  "stream": true,
+  "temperature": 1.0,
+  "topP": 0.95,
+  "maxTokens": 10000,
+  "presencePenalty": 0.3,
+  "frequencyPenalty": 0.3,
+  "contextTokens": 128000,
+  "scanDepth": 4,
+  "outWords": "1200",
+  "systemExtra": "写作要求：全程只用简体中文；以角色口吻推进剧情，第一人称在场感；每次输出 4~8 段、不少于 800 字，宁长勿短；只写角色这一侧的动作、对白与感官，不替用户行动；不总结、不解释、不跳出角色；结尾停在动作或半句话上，不要收束成结局。"
+}

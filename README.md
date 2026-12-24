@@ -18,6 +18,14 @@
 
 ---
 
+## 直接下载（永远是最新版）
+
+**点这里 → [下载最新版安装包](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern.zip)**
+
+解压后双击 `01-程序\首次使用-解除拦截.bat`，再双击 `喜鹊酒馆.exe` 就能用。
+
+想看每个版本改了什么，去 [Releases 页面](https://github.com/Ravens-sk/xique-tavern/releases)。
+
 ## 这是什么
 
 一个装在电脑上的小工具，用来跟 AI 一起写互动小说、演角色扮演。

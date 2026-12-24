@@ -33,6 +33,7 @@ const DEFAULTS = {
   frequencyPenalty: 0.3,
   contextTokens: 65536,
   scanDepth: 4,
+  wiRecursive: true,
   systemExtra: ''
 };
 
@@ -260,6 +261,28 @@ function saveToDisk(res, body) {
   }
 }
 
+function saveBinaryToDisk(res, body) {
+  try {
+    const kind = String(body.kind || 'card');
+    const sub = SAVE_DIRS[kind] || SAVE_DIRS.card;
+    const dir = path.join(DATA_ROOT, sub);
+    fs.mkdirSync(dir, { recursive: true });
+    let name = safeFileName(body.name || ('card-' + Date.now() + '.png'));
+    let file = path.join(dir, name);
+    let i = 2;
+    while (fs.existsSync(file)) {
+      const ext = path.extname(name);
+      const base = name.slice(0, name.length - ext.length);
+      file = path.join(dir, base + '(' + i + ')' + ext);
+      i++;
+    }
+    fs.writeFileSync(file, Buffer.from(String(body.contentBase64 || ''), 'base64'));
+    return json(res, { ok: true, path: path.relative(DATA_ROOT, file), dir: sub });
+  } catch (e) {
+    return json(res, { ok: false, error: String(e.message || e) }, 500);
+  }
+}
+
 async function ping(res, body) {
   const cfg = readCfg();
   const provider = body.provider || cfg.provider;
@@ -429,7 +452,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/models' && req.method === 'POST') return await modelsRoute(res, await readBody(req));
     if (u.pathname === '/api/backup' && req.method === 'POST') return backup(res, await readBody(req));
     if (u.pathname === '/api/backup' && req.method === 'GET') return listBackups(res);
-    if (u.pathname === '/api/save' && req.method === 'POST') return saveToDisk(res, await readBody(req));
+    if (u.pathname === '/api/save' && req.method === 'POST') { const b = await readBody(req); return b.contentBase64 ? saveBinaryToDisk(res, b) : saveToDisk(res, b); }
     if (u.pathname === '/api/chat' && req.method === 'POST') return await chat(res, await readBody(req));
     if (u.pathname === '/api/health') return json(res, { ok: true, port: PORT });
     return serveStatic(res, u.pathname, req.method);

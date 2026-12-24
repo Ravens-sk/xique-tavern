@@ -28,6 +28,11 @@
     <div class="side-title">角色（<span id="charCount">0</span>）</div>
     <ul id="charList" class="char-list"></ul>
 
+    <div class="side-title">群聊（<span id="groupCount">0</span>）
+      <button id="btnNewGroup" class="btn small" style="float:right">＋ 群聊</button>
+    </div>
+    <ul id="groupList" class="char-list"></ul>
+
     <div class="side-foot">
       <button id="btnOpenSettings" class="btn ghost wide">⚙ 模型与生成设置</button>
       <div class="hint" id="routeHint">上游：--</div>
@@ -59,6 +64,7 @@
       <span id="sumRemind" class="sum-remind" hidden></span>
       <div class="head-actions">
         <button id="btnSide" class="btn ghost small" title="角色列表">☰</button>
+        <select id="groupSpeaker" class="btn small" title="本轮由谁发言" hidden></select>
         <button id="btnBranch" class="btn ghost small" title="存档：给这条对话存分支">存档 <span id="branchCount" class="badge">0</span></button>
         <div class="model-pick">
           <button id="btnModel" class="btn ghost small" title="选择输出模型（列表来自 Magpie）">模型：自动</button>
@@ -113,6 +119,16 @@
       </select>
     </label>
 
+    <div class="quick-providers" id="quickProviders">
+      <span class="hint">一键填入：</span>
+      <button class="quick-chip" data-base="http://127.0.0.1:3425" data-path="/chat/completions">Magpie</button>
+      <button class="quick-chip" data-base="https://api.openai.com/v1" data-path="/chat/completions">OpenAI</button>
+      <button class="quick-chip" data-base="https://api.deepseek.com/v1" data-path="/chat/completions">DeepSeek</button>
+      <button class="quick-chip" data-base="https://openrouter.ai/api/v1" data-path="/chat/completions">OpenRouter</button>
+      <button class="quick-chip" data-base="http://127.0.0.1:11434/v1" data-path="/chat/completions">Ollama</button>
+      <button class="quick-chip" data-base="http://127.0.0.1:1234/v1" data-path="/chat/completions">LM Studio</button>
+    </div>
+
     <label>上游类型
       <select id="setProvider">
         <option value="magpie">Magpie 路由（OpenAI 兼容）</option>
@@ -161,6 +177,7 @@
       <label>世界书扫描深度<input id="setScan" type="number" step="1" min="1"></label>
       <label>存在惩罚<input id="setPresence" type="number" step="0.05" min="0" max="2"></label>
     </div>
+    <label class="inline"><input id="setWiRec" type="checkbox"> 世界书递归触发（已注入条目的内容也能触发别的条目）</label>
 
     <div class="row">
       <button id="btnBackup" class="btn wide">立即备份到 R 盘</button>
@@ -205,6 +222,9 @@
       <span class="hint" id="cRegexHint"></span>
     </div>
     <footer>
+      <button class="btn small" id="btnExportCardJson">导出 JSON</button>
+      <button class="btn small" id="btnExportCardPng">导出 PNG 卡</button>
+      <span class="spacer"></span>
       <button class="btn" data-close>取消</button>
       <button class="btn primary" id="btnSaveCard">保存</button>
     </footer>
@@ -442,6 +462,23 @@
       <span class="hint">切换会把当前对话替换成存档内容；切之前想保留就再存一份。</span>
       <span class="spacer"></span>
       <button class="btn primary" data-close>完成</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 新建群聊 -->
+<div id="modalGroup" class="modal" hidden>
+  <div class="modal-box">
+    <header><b>新建群聊</b><span class="spacer"></span><button class="icon" data-close>✕</button></header>
+    <div class="form scroll">
+      <label>群聊名称<input id="grpName" placeholder="比如：深夜酒馆"></label>
+      <div class="hint">勾选要加入的角色（至少 2 个）。每轮由选中的角色发言，可手动切换。</div>
+      <div id="grpMembers" class="grp-members"></div>
+    </div>
+    <footer>
+      <span class="spacer"></span>
+      <button class="btn" data-close>取消</button>
+      <button class="btn primary" id="btnCreateGroup">创建</button>
     </footer>
   </div>
 </div>

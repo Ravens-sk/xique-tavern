@@ -66,8 +66,10 @@ async function boot() {
   await loadCfg();
   window.__boot = 'cfg';
   loadChars();
+  loadGroups();
   fillSettingsForm();
   renderChars();
+  renderGroups();
   updateRouteHint();
   loadPresets();
   updatePresetButton();
@@ -900,16 +902,29 @@ function collectBackup() {
       const s = JSON.parse(localStorage.getItem(summaryKey(c.id)) || 'null');
       if (s) summaries[c.id] = s;
     } catch (e) { /* 忽略 */ }
+    const br = getBranches(c.id);
+    if (br.length) branches[c.id] = br;
   });
+  const gchats = {};
+  groups.forEach((g) => {
+    const m = loadGroupChat(g.id);
+    if (m && m.length) gchats[g.id] = m;
+  });
+  const persona = getPersona() || null;
+  const quick = getQuick();
   return {
     app: 'magpie-tavern',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     config: CFG,
     chars: chars,
     chats: chats,
     summaries: summaries,
     branches: branches,
+    groups: groups,
+    groupChats: gchats,
+    persona: persona,
+    quick: quick,
     presets: PRESETS,
     activePreset: activePresetId,
     activeChar: activeId
@@ -973,9 +988,149 @@ function loadChat(id) {
 }
 
 function saveChat() {
+  if (activeGroupId) {
+    try { localStorage.setItem('mt.gchat.' + activeGroupId, JSON.stringify(messages)); } catch (e) { /* 忽略 */ }
+    scheduleBackup();
+    return;
+  }
   if (!activeId) return;
   try { localStorage.setItem(LS.chat(activeId), JSON.stringify(messages)); } catch (e) { /* 忽略 */ }
   scheduleBackup();
+}
+
+/* ============================ 群聊 ============================ */
+
+let groups = [];
+let activeGroupId = null;
+
+function loadGroups() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('mt.groups.v1') || '[]');
+    groups = Array.isArray(raw) ? raw : [];
+  } catch (e) { groups = []; }
+}
+
+function saveGroups() {
+  try { localStorage.setItem('mt.groups.v1', JSON.stringify(groups)); } catch (e) { toast('本地存储已满'); }
+  scheduleBackup();
+}
+
+function activeGroup() {
+  return groups.find((g) => g.id === activeGroupId) || null;
+}
+
+function groupMembers(g) {
+  const gg = g || activeGroup();
+  if (!gg) return [];
+  return (gg.members || []).map((id) => chars.find((c) => c.id === id)).filter(Boolean);
+}
+
+function loadGroupChat(id) {
+  try {
+    const raw = JSON.parse(localStorage.getItem('mt.gchat.' + id) || 'null');
+    return Array.isArray(raw) ? raw : null;
+  } catch (e) { return null; }
+}
+
+function renderGroups() {
+  const ul = $('#groupList');
+  if (!ul) return;
+  ul.innerHTML = '';
+  $('#groupCount').textContent = groups.length;
+  groups.forEach((g) => {
+    const li = document.createElement('li');
+    li.className = g.id === activeGroupId ? 'active' : '';
+    const members = groupMembers(g);
+    const av = members[0] && members[0].avatar
+      ? `<img src="${members[0].avatar}" alt="">`
+      : `<img alt="" src="data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#4a3d33"/></svg>')}">`;
+    li.innerHTML = `${av}<div class="meta"><b>${esc(g.name)}</b><small>${members.length} 位成员</small></div><button class="del" title="删除">✕</button>`;
+    li.addEventListener('click', (ev) => {
+      if (ev.target.classList.contains('del')) {
+        if (!confirm(`删除群聊「${g.name}」？`)) return;
+        groups = groups.filter((x) => x.id !== g.id);
+        localStorage.removeItem('mt.gchat.' + g.id);
+        saveGroups();
+        if (activeGroupId === g.id) { activeGroupId = null; messages = []; }
+        renderGroups();
+        if (activeId) selectChar(activeId);
+        else if (chars.length) selectChar(chars[0].id);
+        else { renderHeader(); renderMessages(); }
+        return;
+      }
+      selectGroup(g.id);
+    });
+    ul.appendChild(li);
+  });
+}
+
+function openGroupCreate() {
+  if (chars.length < 2) return toast('至少要有 2 个角色才能建群聊');
+  $('#grpName').value = '';
+  $('#grpMembers').innerHTML = chars.map((c) => `
+    <label class="grp-item">
+      <input type="checkbox" value="${esc(c.id)}">
+      ${c.avatar ? `<img src="${c.avatar}" alt="">` : ''}
+      <span>${esc(c.name)}</span>
+    </label>`).join('');
+  $('#modalGroup').hidden = false;
+}
+
+function createGroup() {
+  const name = ($('#grpName').value || '').trim() || ('群聊 ' + (groups.length + 1));
+  const members = [...document.querySelectorAll('#grpMembers input:checked')].map((x) => x.value);
+  if (members.length < 2) return toast('至少选 2 个角色');
+  const g = { id: uid(), name: name, members: members, createdAt: Date.now(), turn: 0 };
+  groups.push(g);
+  saveGroups();
+  $('#modalGroup').hidden = true;
+  renderGroups();
+  selectGroup(g.id);
+  toast('群聊已创建：' + name);
+}
+
+function selectGroup(id) {
+  activeGroupId = id;
+  activeId = null;
+  document.body.classList.remove('side-open');
+  renderChars();
+  renderGroups();
+  renderHeader();
+  const g = activeGroup();
+  let saved = loadGroupChat(id);
+  if (!saved) {
+    const first = groupMembers(g)[0];
+    saved = first ? greetingMessages(first).map((m) => Object.assign(m, { speakerId: first.id })) : [];
+  }
+  messages = saved;
+  saveChat();
+  renderMessages();
+  refreshWiBadge();
+  renderGroupSpeaker();
+}
+
+function renderGroupSpeaker() {
+  const sel = $('#groupSpeaker');
+  if (!sel) return;
+  if (!activeGroupId) { sel.hidden = true; return; }
+  const members = groupMembers();
+  sel.hidden = false;
+  sel.innerHTML = members.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  const g = activeGroup();
+  if (g && members.length) sel.value = members[((g.turn || 0) % members.length)].id;
+  else if (members.length) sel.value = members[0].id;
+}
+
+function advanceGroupTurn() {
+  const g = activeGroup();
+  if (!g) return;
+  const members = groupMembers(g);
+  if (!members.length) return;
+  const cur = $('#groupSpeaker') ? $('#groupSpeaker').value : members[0].id;
+  const idx = members.findIndex((c) => c.id === cur);
+  g.turn = (idx < 0 ? 0 : idx + 1) % members.length;
+  saveGroups();
+  renderGroupSpeaker();
 }
 
 /* ============================ 侧栏渲染 ============================ */
@@ -1012,15 +1167,18 @@ function renderChars() {
 
 function selectChar(id) {
   activeId = id;
+  activeGroupId = null;
   document.body.classList.remove('side-open');
   const card = activeCard();
   renderChars();
+  renderGroups();
   renderHeader();
   const saved = loadChat(id);
   messages = saved || greetingMessages(card);
   saveChat();
   renderMessages();
   refreshWiBadge();
+  renderGroupSpeaker();
 }
 
 function greetingMessages(card) {
@@ -1031,6 +1189,14 @@ function greetingMessages(card) {
 }
 
 function renderHeader() {
+  const g = activeGroup();
+  if (g) {
+    const members = groupMembers(g);
+    $('#cardName').textContent = g.name;
+    $('#cardMeta').textContent = `群聊 · ${members.length} 位成员（${members.map((m) => m.name).join('、').slice(0, 40)}） · ${messages.filter((m) => m.role !== 'system').length} 条对话`;
+    if (members[0] && members[0].avatar) $('#cardAvatar').src = members[0].avatar;
+    return;
+  }
   const c = activeCard();
   if (!c) {
     $('#cardName').textContent = '请选择角色';
@@ -1090,15 +1256,19 @@ function renderMessages() {
 
 function messageEl(m) {
   const card = activeCard();
+  const speaker = m.speakerId ? chars.find((c) => c.id === m.speakerId) : null;
+  const who = m.role === 'user' ? '你' : (speaker ? speaker.name : (card ? card.name : (activeGroup() ? '角色' : '角色')));
+  const avatarSrc = speaker ? speaker.avatar : (card ? card.avatar : '');
+  const renderCard = speaker || card;
   const wrap = document.createElement('div');
   wrap.className = 'msg ' + m.role + (m.archived ? ' archived' : '');
   wrap.dataset.id = m.id;
 
   const av = document.createElement('div');
   av.className = 'av';
-  if (m.role === 'assistant' && card && card.avatar) {
+  if (m.role === 'assistant' && avatarSrc) {
     const img = document.createElement('img');
-    img.src = card.avatar;
+    img.src = avatarSrc;
     img.style.cssText = 'width:100%;height:100%;border-radius:9px;object-fit:cover';
     av.appendChild(img);
   } else {
@@ -1107,8 +1277,7 @@ function messageEl(m) {
 
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
-  const who = m.role === 'user' ? '你' : (card ? card.name : '角色');
-  bubble.innerHTML = `<div class="who">${esc(who)}</div><div class="text">${renderText(contentOf(m), card, m.role === 'assistant')}</div>`;
+  bubble.innerHTML = `<div class="who">${esc(who)}</div><div class="text">${renderText(contentOf(m), renderCard, m.role === 'assistant')}</div>`;
 
   const tools = document.createElement('div');
   tools.className = 'msg-tools';
@@ -1170,7 +1339,8 @@ function updateBubble(m) {
   const el = elById.get(m.id);
   if (!el) return;
   const t = el.querySelector('.text');
-  if (t) t.innerHTML = renderText(contentOf(m), activeCard(), m.role === 'assistant');
+  const speaker = m.speakerId ? chars.find((c) => c.id === m.speakerId) : null;
+  if (t) t.innerHTML = renderText(contentOf(m), speaker || activeCard(), m.role === 'assistant');
 }
 
 function scrollBottom(force) {
@@ -1261,7 +1431,82 @@ function updateMaxHint() {
     (currentPreset().words ? '（预设要求 ' + currentPreset().words + ' 字，已自动抬高）' : '');
 }
 
-function buildRequest(history, cfg) {
+function buildGroupRequest(history, cfg, speakerId) {
+  const g = activeGroup();
+  const members = groupMembers(g);
+  const speaker = members.find((c) => c.id === speakerId) || members[0] || null;
+  const preset = currentPreset();
+  const sys = [];
+  if (preset.system) sys.push(preset.system);
+  if (cfg.systemExtra) sys.push(String(cfg.systemExtra).trim());
+  if (preset.jailbreak) sys.push(preset.jailbreak);
+  const persona = getPersona();
+  if (persona) {
+    sys.push('【用户设定】\n' + (persona.name ? '名字：' + persona.name + '\n' : '') + (persona.text || ''));
+  }
+  if (preset.style && STYLE_TEXT[preset.style]) sys.push(STYLE_TEXT[preset.style]);
+  sys.push('这是一个多人同场的角色扮演群聊，成员有：' + members.map((c) => c.name).join('、') +
+    '。你每次只扮演当前指定的那一位，只写他/她的动作、台词与内心；不要替其他成员发言，不要替用户做决定。');
+  if (speaker) {
+    sys.push('当前轮到你扮演：' + speaker.name + '。' +
+      '（只写 ' + speaker.name + ' 的内容，其他人用名字提及，不要写他们说了什么。）');
+  }
+  for (const m of members) {
+    if (!m) continue;
+    const block = [
+      '【角色 · ' + m.name + '】',
+      m.description ? ('设定：' + fill(m.description, m)) : '',
+      m.personality ? ('性格：' + fill(m.personality, m)) : '',
+      m.scenario ? ('场景：' + fill(m.scenario, m)) : '',
+      m.mesExample ? ('对话范例：\n' + fill(m.mesExample, m)) : ''
+    ].filter(Boolean).join('\n');
+    sys.push(block);
+  }
+  const scanText = history.slice(-Math.max(1, Number(cfg.scanDepth) || 4)).map((m) => contentOf(m)).join('\n');
+  const seen = {};
+  const wi = [];
+  for (const m of members) {
+    for (const e of selectWorldInfo(m.worldInfo || [], scanText)) {
+      if (seen[e.content]) continue;
+      seen[e.content] = 1;
+      wi.push(e);
+    }
+  }
+  const fixed = wi.filter((e) => e.position !== 4);
+  if (fixed.length) sys.push('【世界设定】\n' + fixed.map((e) => e.content).join('\n'));
+  const constraint = presetConstraints(preset);
+  if (constraint) sys.push(constraint);
+  const out = [{ role: 'system', content: sys.join('\n\n') }];
+  const hist = history.filter((m) => !m.archived).map((m) => {
+    if (m.role === 'assistant') {
+      const sp = m.speakerId ? chars.find((c) => c.id === m.speakerId) : null;
+      return { role: 'assistant', content: (sp ? '【' + sp.name + '】\n' : '') + contentOf(m) };
+    }
+    return { role: m.role, content: contentOf(m) };
+  });
+  const atDepth = wi.filter((e) => e.position === 4);
+  atDepth.sort((a, b) => a.depth - b.depth);
+  atDepth.forEach((e) => {
+    const pos = Math.max(0, hist.length - Math.max(0, Number(e.depth) || 0));
+    hist.splice(pos, 0, { role: 'system', content: e.content });
+  });
+  const totalCtx = Number(cfg.contextTokens) || 12000;
+  const budget = Math.max(1024, Math.floor(totalCtx * 0.92) - effectiveMaxTokens(cfg));
+  let used = estimateTokens(out[0].content);
+  const keep = [];
+  for (let i = hist.length - 1; i >= 0; i--) {
+    const t = estimateTokens(hist[i].content);
+    if (used + t > budget && keep.length >= 2) break;
+    used += t;
+    keep.unshift(hist[i]);
+  }
+  out.push(...keep);
+  if (preset.post) out.push({ role: 'system', content: preset.post });
+  return { messages: out, used, wi: wi.map((e) => e.name), dropped: hist.length - keep.length };
+}
+
+function buildRequest(history, cfg, speakerId) {
+  if (activeGroupId) return buildGroupRequest(history, cfg, speakerId);
   const card = activeCard();
   const preset = currentPreset();
   const sys = [];
@@ -1280,7 +1525,12 @@ function buildRequest(history, cfg) {
   if (sum) sys.push('【前情摘要（已发生的事实，续写时据此保持连贯，不要复述）】\n' + sum.text);
 
   const scanText = history.slice(-Math.max(1, Number(cfg.scanDepth) || 4)).map((m) => m.content).join('\n');
-  const wi = card ? selectWorldInfo(card.worldInfo || [], scanText) : [];
+  let wi = card ? selectWorldInfo(card.worldInfo || [], scanText) : [];
+  if (card && cfg.wiRecursive !== false && wi.length) {
+    const more = selectWorldInfo(card.worldInfo || [], wi.map((e) => e.content).join('\n'))
+      .filter((e) => !wi.some((x) => x.content === e.content));
+    wi = wi.concat(more);
+  }
   const fixed = wi.filter((e) => e.position !== 4);
   const atDepth = wi.filter((e) => e.position === 4);
 
@@ -1390,8 +1640,7 @@ async function send() {
   const input = $('#msgInput');
   const text = input.value.trim();
   if (!text) return;
-  if (!activeCard()) return toast('先导入或新建一个角色卡');
-  const card = activeCard();
+  if (!activeCard() && !activeGroupId) return toast('先导入或新建一个角色卡');
 
   const userMsg = { id: uid(), role: 'user', content: text, ts: Date.now() };
   messages.push(userMsg);
@@ -1403,12 +1652,15 @@ async function send() {
   scrollBottom(true);
   saveChat();
 
+  const speakerId = activeGroupId && $('#groupSpeaker') ? $('#groupSpeaker').value : '';
   const target = { id: uid(), role: 'assistant', swipes: [''], index: 0, ts: Date.now() };
+  if (speakerId) target.speakerId = speakerId;
   messages.push(target);
   list.appendChild(messageEl(target));
   scrollBottom(true);
 
   await generateInto(target, messages.filter((m) => m.id !== target.id && m.role !== 'system'));
+  if (activeGroupId) advanceGroupTurn();
   renderHeader();
 }
 
@@ -1431,7 +1683,7 @@ async function generateInto(target, history) {
   status('正在请求模型……');
   abortCtl = new AbortController();
 
-  const built = buildRequest(history, cfg);
+  const built = buildRequest(history, cfg, target.speakerId || '');
   status(`上下文 ≈ ${built.used} tokens · 注入世界书 ${built.wi.length} 条${built.wi.length ? '（' + built.wi.join('、') + '）' : ''}`);
 
   const body = {
@@ -1579,6 +1831,7 @@ function fillSettingsForm() {
   $('#setCtx').value = CFG.contextTokens;
   $('#setScan').value = CFG.scanDepth;
   $('#setPresence').value = CFG.presencePenalty;
+  $('#setWiRec').checked = CFG.wiRecursive !== false;
   $('#setSys').value = CFG.systemExtra || '';
 }
 
@@ -1596,6 +1849,7 @@ function readSettingsForm() {
     contextTokens: numOr($('#setCtx').value, 12000),
     scanDepth: numOr($('#setScan').value, 4),
     presencePenalty: numOr($('#setPresence').value, 0.3),
+    wiRecursive: $('#setWiRec').checked,
     systemExtra: $('#setSys').value
   });
 }
@@ -2117,6 +2371,111 @@ function exportChat() {
   download(`${safeName(c.name)}_对话.md`, lines.join('\n'), 'text/markdown;charset=utf-8', 'chat');
 }
 
+/* ============================ PNG 卡导出 ============================ */
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function bytesToBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(s);
+}
+
+function pngTextChunk(key, text) {
+  const k = new TextEncoder().encode(key);
+  const v = new TextEncoder().encode(text);
+  const data = new Uint8Array(k.length + 1 + v.length);
+  data.set(k, 0); data[k.length] = 0; data.set(v, k.length + 1);
+  const out = new Uint8Array(12 + data.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length);
+  out[4] = 116; out[5] = 69; out[6] = 88; out[7] = 116; // tEXt
+  out.set(data, 8);
+  const crcInput = new Uint8Array(4 + data.length);
+  crcInput.set(out.subarray(4, 8), 0);
+  crcInput.set(data, 4);
+  dv.setUint32(8 + data.length, crc32(crcInput));
+  return out;
+}
+
+function insertPngText(pngBytes, key, text) {
+  const bytes = new Uint8Array(pngBytes);
+  const dv = new DataView(bytes.buffer);
+  let off = 8, iend = -1;
+  while (off + 8 <= bytes.length) {
+    const len = dv.getUint32(off);
+    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    if (type === 'IEND') { iend = off; break; }
+    off += 12 + len;
+  }
+  if (iend < 0) return bytes;
+  const chunk = pngTextChunk(key, text);
+  const out = new Uint8Array(bytes.length + chunk.length);
+  out.set(bytes.subarray(0, iend), 0);
+  out.set(chunk, iend);
+  out.set(bytes.subarray(iend), iend + chunk.length);
+  return out;
+}
+
+async function makeCardPng(card) {
+  const W = 256, H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#1b1613'; ctx.fillRect(0, 0, W, H);
+  if (card.avatar) {
+    await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => { ctx.drawImage(img, 0, 0, W, H); resolve(); };
+      img.onerror = () => resolve();
+      img.src = card.avatar;
+    });
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, H - 48, W, 48);
+  ctx.fillStyle = '#f2e4d2'; ctx.font = 'bold 16px "Microsoft YaHei", sans-serif';
+  ctx.fillText(String(card.name || '角色').slice(0, 14), 12, H - 18);
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  let bytes = new Uint8Array(await blob.arrayBuffer());
+  const v2 = toV2(card);
+  bytes = insertPngText(bytes, 'chara', bytesToBase64(new TextEncoder().encode(JSON.stringify(v2))));
+  const v3 = JSON.parse(JSON.stringify(v2));
+  v3.spec = 'chara_card_v3'; v3.spec_version = '3.0';
+  bytes = insertPngText(bytes, 'ccv3', bytesToBase64(new TextEncoder().encode(JSON.stringify(v3))));
+  return bytes;
+}
+
+async function exportCardPng() {
+  const c = activeCard();
+  if (!c) return toast('先选一个角色');
+  try {
+    const bytes = await makeCardPng(c);
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'card', name: safeName(c.name) + '.png', contentBase64: bytesToBase64(bytes) })
+    });
+    const j = await res.json();
+    if (j.ok) return toast('已保存到 ' + j.path);
+    throw new Error(j.error || '保存失败');
+  } catch (e) { toast('导出 PNG 失败：' + e.message); }
+}
+
 function exportCard() {
   const c = activeCard();
   if (!c) return;
@@ -2158,6 +2517,8 @@ function bindEvents() {
     if (files.length) importFiles(files);
   });
   $('#btnNewChar').addEventListener('click', newChar);
+  $('#btnNewGroup').addEventListener('click', openGroupCreate);
+  $('#btnCreateGroup').addEventListener('click', createGroup);
   $('#btnOpenSettings').addEventListener('click', () => openDrawer(true));
   $('#btnCloseDrawer').addEventListener('click', () => openDrawer(false));
   $('#drawerMask').addEventListener('click', () => openDrawer(false));
@@ -2191,6 +2552,8 @@ function bindEvents() {
   $('#btnExport').addEventListener('click', exportChat);
   $('#btnOpenCard').addEventListener('click', openCardEditor);
   $('#btnSaveCard').addEventListener('click', saveCardEditor);
+  $('#btnExportCardJson').addEventListener('click', exportCard);
+  $('#btnExportCardPng').addEventListener('click', exportCardPng);
 
   $('#btnOpenWi').addEventListener('click', openWi);
   $('#btnAddWi').addEventListener('click', () => openWiEdit(-1));
@@ -2311,7 +2674,7 @@ function bindEvents() {
     if (window.innerWidth > 820) document.body.classList.remove('side-open');
     updateLayoutInfo();
   });
-  ['setProvider', 'setBase', 'setPath', 'setKey', 'setModel', 'setTemp', 'setTopP', 'setMax', 'setCtx', 'setWords', 'setScan', 'setPresence', 'setSys'].forEach((id) => {
+  ['setProvider', 'setBase', 'setPath', 'setKey', 'setModel', 'setTemp', 'setTopP', 'setMax', 'setCtx', 'setWords', 'setScan', 'setPresence', 'setWiRec', 'setSys'].forEach((id) => {
     $('#' + id).addEventListener('change', () => {
       readSettingsForm();
       persistCfg();
@@ -2324,6 +2687,15 @@ function bindEvents() {
     });
   });
   $('#btnPing').addEventListener('click', pingUpstream);
+  $$('#quickProviders .quick-chip').forEach((b) => b.addEventListener('click', () => {
+    $('#setBase').value = b.dataset.base;
+    $('#setPath').value = b.dataset.path || '/chat/completions';
+    readSettingsForm();
+    persistCfg();
+    updateRouteHint();
+    loadModels();
+    toast('已填入 ' + b.textContent.trim() + ' 的地址，模型列表正在刷新');
+  }));
   $('#perName').addEventListener('change', savePersona);
   $('#perText').addEventListener('change', savePersona);
   $('#quickBar').addEventListener('click', (e) => {
@@ -2377,7 +2749,7 @@ window.MT = {
   get chars() { return chars; },
   get messages() { return messages; },
   exportCard,
-  buildRequest: (h) => buildRequest(h, CFG)
+  buildRequest: (h, speakerId) => buildRequest(h, CFG, speakerId)
 };
 
 /* 所有声明完成后启动，避免 let/const 的暂时性死区 */

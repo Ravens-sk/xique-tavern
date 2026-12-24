@@ -129,6 +129,30 @@
       </select>
     </label>
 
+    <details class="more-settings" id="moreSettings">
+      <summary>更多设置（字体、宽度、消息显示…）</summary>
+      <div class="row">
+        <label>字体大小
+          <input id="setFontScale" type="range" min="0.75" max="1.4" step="0.05">
+          <span class="val" id="fontScaleVal">100%</span>
+        </label>
+      </div>
+      <div class="row">
+        <label>页面宽度
+          <input id="setMsgWidth" type="range" min="560" max="1600" step="20">
+          <span class="val" id="msgWidthVal">1040px</span>
+        </label>
+      </div>
+      <label class="inline"><input id="setReduceMotion" type="checkbox"> 减少动态效果（关掉过渡动画）</label>
+      <label class="inline"><input id="setConfirmDel" type="checkbox" checked> 删除消息前先确认</label>
+      <label class="inline"><input id="setShowTime" type="checkbox"> 在消息上显示时间</label>
+      <label class="inline"><input id="setShowFloor" type="checkbox"> 在消息上显示楼层编号</label>
+      <label>自定义 CSS（想改界面样子就写在这里，留空就是不用）
+        <textarea id="setCustomCss" rows="4" placeholder="比如：.bubble .text { font-family: serif; }"></textarea>
+      </label>
+      <div class="hint">这些只改你这台电脑上的显示，不影响别人，也不影响聊天内容。</div>
+    </details>
+
     <div class="quick-providers" id="quickProviders">
       <span class="hint">一键填入：</span>
       <button class="quick-chip" data-base="http://127.0.0.1:3425" data-path="/chat/completions">Magpie</button>

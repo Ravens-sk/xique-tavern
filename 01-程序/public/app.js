@@ -540,7 +540,20 @@ function saveAndApplyPreset() {
 /* ============================ 界面档位 ============================ */
 
 const UI_KEY = 'mt.ui.v1';
-let UI = { density: 'normal', theme: null };
+let UI = { density: 'normal', theme: null, toggles: {}, fontScale: 1, msgWidth: 1040, customCss: '' };
+
+const DENSITY_BASE = {
+  compact: { fs: 13.5, textFs: 14.5 },
+  normal: { fs: 15, textFs: 15.5 },
+  loose: { fs: 16, textFs: 17 }
+};
+
+const UI_TOGGLE_DEFAULTS = {
+  reduceMotion: false,
+  showTime: false,
+  showFloor: false,
+  confirmDelete: true
+};
 
 const THEME_PRESETS = {
   warm: { name: '暖褐（默认）', accent: '#d9a05b', bg: '#14100e', text: '#ece4da' },
@@ -637,6 +650,10 @@ function loadUI() {
   if (!UI.theme || !UI.theme.bg || !UI.theme.text || !UI.theme.accent) {
     UI.theme = Object.assign({ id: 'warm' }, THEME_PRESETS.warm);
   }
+  UI.toggles = Object.assign({}, UI_TOGGLE_DEFAULTS, UI.toggles || {});
+  if (!UI.fontScale) UI.fontScale = 1;
+  if (!UI.msgWidth) UI.msgWidth = 1040;
+  if (typeof UI.customCss !== 'string') UI.customCss = '';
   applyUI();
 }
 
@@ -646,6 +663,42 @@ function applyUI() {
   else if (UI.density === 'loose') document.body.classList.add('loose');
   const sel = $('#setDensity');
   if (sel) sel.value = UI.density;
+
+  const base = DENSITY_BASE[UI.density] || DENSITY_BASE.normal;
+  const scale = Math.min(1.5, Math.max(0.75, Number(UI.fontScale) || 1));
+  document.body.style.setProperty('--fs', (base.fs * scale).toFixed(2) + 'px');
+  document.body.style.setProperty('--text-fs', (base.textFs * scale).toFixed(2) + 'px');
+  const width = Math.max(560, Math.min(1600, Number(UI.msgWidth) || 1040));
+  document.body.style.setProperty('--msg-max', width + 'px');
+
+  const tg = UI.toggles || {};
+  document.body.classList.toggle('reduce-motion', !!tg.reduceMotion);
+
+  let st = $('#customCssStyle');
+  if (!st) {
+    st = document.createElement('style');
+    st.id = 'customCssStyle';
+    document.head.appendChild(st);
+  }
+  st.textContent = UI.customCss || '';
+
+  const setChk = (id, key) => { const el = $('#' + id); if (el) el.checked = !!tg[key]; };
+  setChk('setReduceMotion', 'reduceMotion');
+  setChk('setShowTime', 'showTime');
+  setChk('setShowFloor', 'showFloor');
+  setChk('setConfirmDel', 'confirmDelete');
+
+  const fsr = $('#setFontScale');
+  if (fsr) fsr.value = scale;
+  const fsv = $('#fontScaleVal');
+  if (fsv) fsv.textContent = Math.round(scale * 100) + '%';
+  const mww = $('#setMsgWidth');
+  if (mww) mww.value = width;
+  const mwv = $('#msgWidthVal');
+  if (mwv) mwv.textContent = width + 'px';
+  const cssBox = $('#setCustomCss');
+  if (cssBox && document.activeElement !== cssBox) cssBox.value = UI.customCss || '';
+
   applyTheme();
   window.__ui = { density: UI.density, cls: document.body.className };
 }
@@ -1378,6 +1431,25 @@ function messageEl(m) {
   bubble.className = 'bubble';
   bubble.innerHTML = `<div class="who">${esc(who)}</div><div class="text">${renderText(contentOf(m), renderCard, m.role === 'assistant')}</div>`;
 
+  const tg = UI.toggles || {};
+  if (tg.showTime || tg.showFloor) {
+    const parts = [];
+    if (tg.showFloor) {
+      const idx = messages.findIndex((x) => x.id === m.id);
+      if (idx >= 0) parts.push('#' + (idx + 1));
+    }
+    if (tg.showTime) {
+      const d = new Date(m.ts || Date.now());
+      parts.push(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+    }
+    if (parts.length) {
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      meta.textContent = parts.join(' · ');
+      bubble.appendChild(meta);
+    }
+  }
+
   const tools = document.createElement('div');
   tools.className = 'msg-tools';
   if (m.role === 'assistant') {
@@ -1412,6 +1484,9 @@ function messageEl(m) {
   const del = document.createElement('button');
   del.textContent = '删除';
   del.addEventListener('click', () => {
+    if (UI.toggles && UI.toggles.confirmDelete) {
+      if (!confirm('确定删除这条消息？')) return;
+    }
     messages = messages.filter((x) => x.id !== m.id);
     saveChat();
     renderMessages();
@@ -2811,6 +2886,41 @@ function bindEvents() {
   });
   $('#sumRemind').addEventListener('click', openSummary);
   $('#setDensity').addEventListener('change', (e) => setDensity(e.target.value));
+
+  // —— 更多设置：字体、宽度、消息显示、自定义 CSS ——
+  const setToggle = (id, key) => {
+    const el = $('#' + id);
+    if (el) el.addEventListener('change', () => {
+      UI.toggles[key] = el.checked;
+      saveUI();
+      applyUI();
+      renderMessages();
+    });
+  };
+  setToggle('setReduceMotion', 'reduceMotion');
+  setToggle('setConfirmDel', 'confirmDelete');
+  setToggle('setShowTime', 'showTime');
+  setToggle('setShowFloor', 'showFloor');
+
+  const fsr = $('#setFontScale');
+  if (fsr) fsr.addEventListener('input', () => {
+    UI.fontScale = Number(fsr.value) || 1;
+    saveUI();
+    applyUI();
+  });
+  const mww = $('#setMsgWidth');
+  if (mww) mww.addEventListener('input', () => {
+    UI.msgWidth = Number(mww.value) || 1040;
+    saveUI();
+    applyUI();
+  });
+  let cssTimer = 0;
+  const cssBox = $('#setCustomCss');
+  if (cssBox) cssBox.addEventListener('input', () => {
+    UI.customCss = cssBox.value;
+    clearTimeout(cssTimer);
+    cssTimer = setTimeout(() => { saveUI(); applyUI(); }, 300);
+  });
 
   renderThemeSwatches();
   const applyColorInputs = () => {

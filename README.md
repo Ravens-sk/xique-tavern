@@ -9,7 +9,7 @@
 导进一张角色卡，选个模型，就能开始跟 AI 演故事。
 
 ![界面](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E5%85%A8%E4%B8%AD%E6%96%87-f5c518)
-![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1.0.0-0969da)
+![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1.1.0-0969da)
 ![数据](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-%E5%8F%AA%E5%AD%98%E8%87%AA%E5%B7%B1%E7%94%B5%E8%84%91-4caf50)
 ![运行](https://img.shields.io/badge/%E8%BF%90%E8%A1%8C-%E5%8F%8C%E5%87%BB%E5%B0%B1%E8%83%BD%E7%94%A8-0969da)
 ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows-0078d4)
@@ -73,6 +73,7 @@ node 01-程序/server.js
 | 立绘 | 卡里带的图片标记会自动变成图片显示 |
 | 快捷指令 | 输入框上面那排小圆按钮，点一下就塞进输入框 |
 | 用户人设 | 写一次“我是谁”，以后每张卡都自动带上 |
+| 界面配色 | 7 套主题一键换（暖褐、夜蓝、森绿、紫罗兰、樱粉、墨黑、纸白），也能自己调主色 / 背景 / 文字色 |
 | 一键备份 | 每次改动自动存一份到 `06-备份\` |
 
 ## 文件夹里都是什么

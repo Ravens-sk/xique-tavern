@@ -540,10 +540,103 @@ function saveAndApplyPreset() {
 /* ============================ 界面档位 ============================ */
 
 const UI_KEY = 'mt.ui.v1';
-let UI = { density: 'normal' };
+let UI = { density: 'normal', theme: null };
+
+const THEME_PRESETS = {
+  warm: { name: '暖褐（默认）', accent: '#d9a05b', bg: '#14100e', text: '#ece4da' },
+  blue: { name: '夜蓝', accent: '#6aa9ff', bg: '#0d1220', text: '#e6edf7' },
+  green: { name: '森绿', accent: '#7fc98a', bg: '#0e1712', text: '#e4efe6' },
+  purple: { name: '紫罗兰', accent: '#b58cff', bg: '#120e1c', text: '#ece6fa' },
+  rose: { name: '樱粉', accent: '#e58fb1', bg: '#170f14', text: '#f4e6ee' },
+  ink: { name: '墨黑', accent: '#c9c9c9', bg: '#0c0c0d', text: '#ececec' },
+  paper: { name: '纸白（浅色）', accent: '#b06a2c', bg: '#f4efe6', text: '#2b2118' }
+};
+
+function hexToRgb(hex) {
+  let h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  const n = parseInt(h, 16);
+  if (isNaN(n) || h.length !== 6) return { r: 20, g: 16, b: 14 };
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbToHex(r, g, b) {
+  const to = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return '#' + to(r) + to(g) + to(b);
+}
+
+function mixColor(a, b, t) {
+  const x = hexToRgb(a), y = hexToRgb(b);
+  return rgbToHex(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t);
+}
+
+function colorLum(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+function saveUI() {
+  try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch (e) { /* 忽略 */ }
+}
+
+function applyTheme() {
+  const t = (UI.theme && UI.theme.bg && UI.theme.text && UI.theme.accent) ? UI.theme : THEME_PRESETS.warm;
+  const bg = t.bg, text = t.text, accent = t.accent;
+  const light = colorLum(bg) > 0.5;
+  const root = document.documentElement.style;
+  const set = (k, v) => root.setProperty(k, v);
+  set('--bg', bg);
+  set('--bg-2', mixColor(bg, text, light ? 0.05 : 0.06));
+  set('--bg-3', mixColor(bg, text, light ? 0.09 : 0.11));
+  set('--line', mixColor(bg, text, light ? 0.18 : 0.20));
+  set('--text', text);
+  set('--dim', mixColor(text, bg, 0.35));
+  set('--accent', accent);
+  set('--accent-2', mixColor(accent, '#000000', 0.22));
+  set('--on-accent', colorLum(accent) > 0.55 ? '#1a1208' : '#ffffff');
+  set('--user', mixColor(bg, accent, 0.16));
+  set('--danger', light ? '#c2543f' : '#e06a52');
+
+  const a = $('#setThemeAccent'), b = $('#setThemeBg'), c = $('#setThemeText');
+  if (a) a.value = accent;
+  if (b) b.value = bg;
+  if (c) c.value = text;
+
+  $$('#themeSwatches .theme-swatch').forEach((el) => {
+    el.classList.toggle('on', !!UI.theme && UI.theme.id === el.dataset.id);
+  });
+  window.__theme = { accent: accent, bg: bg, text: text };
+}
+
+function renderThemeSwatches() {
+  const box = $('#themeSwatches');
+  if (!box) return;
+  box.innerHTML = '';
+  Object.keys(THEME_PRESETS).forEach((k) => {
+    const p = THEME_PRESETS[k];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'theme-swatch' + (UI.theme && UI.theme.id === k ? ' on' : '');
+    b.title = p.name;
+    b.dataset.id = k;
+    b.style.background = 'linear-gradient(135deg, ' + p.bg + ' 0 50%, ' + p.accent + ' 50% 100%)';
+    b.addEventListener('click', () => setTheme(Object.assign({ id: k }, p)));
+    box.appendChild(b);
+  });
+  applyTheme();
+}
+
+function setTheme(t) {
+  UI.theme = { id: t.id || '', accent: t.accent, bg: t.bg, text: t.text };
+  saveUI();
+  renderThemeSwatches();
+}
 
 function loadUI() {
   try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch (e) { /* 忽略 */ }
+  if (!UI.theme || !UI.theme.bg || !UI.theme.text || !UI.theme.accent) {
+    UI.theme = Object.assign({ id: 'warm' }, THEME_PRESETS.warm);
+  }
   applyUI();
 }
 
@@ -553,6 +646,7 @@ function applyUI() {
   else if (UI.density === 'loose') document.body.classList.add('loose');
   const sel = $('#setDensity');
   if (sel) sel.value = UI.density;
+  applyTheme();
   window.__ui = { density: UI.density, cls: document.body.className };
 }
 
@@ -2717,6 +2811,23 @@ function bindEvents() {
   });
   $('#sumRemind').addEventListener('click', openSummary);
   $('#setDensity').addEventListener('change', (e) => setDensity(e.target.value));
+
+  renderThemeSwatches();
+  const applyColorInputs = () => {
+    UI.theme = {
+      id: '',
+      accent: $('#setThemeAccent').value,
+      bg: $('#setThemeBg').value,
+      text: $('#setThemeText').value
+    };
+    saveUI();
+    applyTheme();
+  };
+  ['setThemeAccent', 'setThemeBg', 'setThemeText'].forEach((id) => {
+    const el = $('#' + id);
+    if (el) el.addEventListener('input', applyColorInputs);
+  });
+  $('#btnThemeReset').addEventListener('click', () => setTheme(Object.assign({ id: 'warm' }, THEME_PRESETS.warm)));
   $('#btnBackup').addEventListener('click', () => backupNow(true));
 
   $$('[data-close]').forEach((b) => b.addEventListener('click', () => {

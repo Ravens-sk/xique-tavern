@@ -111,6 +111,16 @@
   </header>
 
   <div class="form">
+    <div class="theme-block">
+      <label>界面配色（点色块换主题，也可以自己调）</label>
+      <div id="themeSwatches" class="theme-swatches"></div>
+      <div class="row theme-pickers">
+        <label>主色<input id="setThemeAccent" type="color"></label>
+        <label>背景色<input id="setThemeBg" type="color"></label>
+        <label>文字色<input id="setThemeText" type="color"></label>
+        <button id="btnThemeReset" class="btn small" type="button">恢复默认</button>
+      </div>
+    </div>
     <label>界面密度
       <select id="setDensity">
         <option value="compact">紧凑（一屏更多内容）</option>

@@ -9,10 +9,11 @@
 导进一张角色卡，选个模型，就能开始跟 AI 演故事。
 
 ![界面](https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E5%85%A8%E4%B8%AD%E6%96%87-f5c518)
-![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1.2.0-0969da)
+![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1.3.0-0969da)
 ![数据](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-%E5%8F%AA%E5%AD%98%E8%87%AA%E5%B7%B1%E7%94%B5%E8%84%91-4caf50)
 ![运行](https://img.shields.io/badge/%E8%BF%90%E8%A1%8C-%E5%8F%8C%E5%87%BB%E5%B0%B1%E8%83%BD%E7%94%A8-0969da)
 ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows-0078d4)
+![安卓](https://img.shields.io/badge/%E5%AE%89%E5%8D%93-%E6%89%8B%E6%9C%BA%E7%89%88-3ddc84)
 
 </div>
 
@@ -20,19 +21,25 @@
 
 ## 直接下载（永远是最新版）
 
-**点这里 → [下载最新版安装包](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern.zip)**
+**电脑版（Windows）：点这里 → [下载最新版安装包](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern.zip)**
 
 解压后双击 `01-程序\首次使用-解除拦截.bat`，再双击 `喜鹊酒馆.exe` 就能用。
+
+**手机版（安卓）：点这里 → [下载安卓 App](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern-android.apk)**
+
+装到手机上就能用，不用开电脑：App 自带服务，界面、角色卡、世界书、群聊、总结、主题配色都和电脑版一样。
+安装时手机可能要允许「安装未知来源应用」；打开后点左下 `☰` → `⚙ 模型与生成设置`，填模型地址（手机能访问的地址，比如 `https://api.deepseek.com/v1`）就行。
+导出和备份会存到手机的 `下载/喜鹊酒馆/…` 下面。
 
 想看每个版本改了什么，去 [Releases 页面](https://github.com/Ravens-sk/xique-tavern/releases)。
 
 ## 这是什么
 
-一个装在电脑上的小工具，用来跟 AI 一起写互动小说、演角色扮演。
+一个装在电脑（或安卓手机）上的小工具，用来跟 AI 一起写互动小说、演角色扮演。
 
 它不提供模型，也不收钱：你把模型地址填进来（本地的 Magpie、OpenAI、DeepSeek、Ollama 都行），它负责把角色卡、前面的剧情、你的话整理好发给模型，再把模型写的内容显示成一条条对话。
 
-聊天记录、角色卡、设定，全都存在你自己电脑上。
+聊天记录、角色卡、设定，全都存在自己的设备上（电脑或手机）。
 
 ## 为什么做这个
 
@@ -168,6 +175,10 @@ git push
 ```
 
 改完刷新浏览器就能看到变化。
+
+**安卓版源码在 `android/`**：需要 JDK 17 和 Android SDK（platform 34、build-tools 34.0.0），
+在 `android` 目录里执行 `powershell -ExecutionPolicy Bypass -File .\build.ps1` 就能打出 apk
+（脚本会把 `01-程序/public` 的前端自动同步进去）。
 
 ## 致谢
 

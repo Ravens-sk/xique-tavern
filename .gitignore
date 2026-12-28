@@ -17,3 +17,8 @@
 *.log
 .DS_Store
 Thumbs.db
+
+# ===== 安卓版：构建产物、签名、同步过来的网页（由 build.ps1 生成）=====
+android/build/
+android/keystore/
+android/assets/www/

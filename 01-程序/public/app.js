@@ -2153,7 +2153,10 @@ function updateLayoutInfo() {
 function openDrawer(on) {
   $('#drawer').hidden = !on;
   $('#drawerMask').hidden = !on;
-  if (on) { fillSettingsForm(); updateRouteHint(); updateLayoutInfo(); updateMaxHint(); }
+  if (on) {
+    document.body.classList.remove('side-open');
+    fillSettingsForm(); updateRouteHint(); updateLayoutInfo(); updateMaxHint();
+  }
 }
 
 async function pingUpstream() {

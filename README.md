@@ -19,19 +19,39 @@
 
 ---
 
-## 直接下载（永远是最新版）
+## 下载
 
-**电脑版（Windows）：点这里 → [下载最新版安装包](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern.zip)**
+两个版本，看你要装在哪儿：
 
-解压后双击 `01-程序\首次使用-解除拦截.bat`，再双击 `喜鹊酒馆.exe` 就能用。
+| 平台 | 下载 | 拿到的是什么 |
+|---|---|---|
+| **Windows 电脑** | [⬇ 点这里下载电脑版](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern.zip) | 一个 zip 压缩包（约 33 MB，自带运行环境） |
+| **安卓手机** | [⬇ 点这里下载安卓版](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern-android.apk) | 一个 apk 安装包（约 100 KB） |
 
-**手机版（安卓）：点这里 → [下载安卓 App](https://github.com/Ravens-sk/xique-tavern/releases/latest/download/xique-tavern-android.apk)**
+上面两个链接永远指向最新版；想看每个版本改了什么，去 [Releases 页面](https://github.com/Ravens-sk/xique-tavern/releases)。
 
-装到手机上就能用，不用开电脑：App 自带服务，界面、角色卡、世界书、群聊、总结、主题配色都和电脑版一样。
-安装时手机可能要允许「安装未知来源应用」；打开后点左下 `☰` → `⚙ 模型与生成设置`，填模型地址（手机能访问的地址，比如 `https://api.deepseek.com/v1`）就行。
-导出和备份会存到手机的 `下载/喜鹊酒馆/…` 下面。
+### Windows 电脑版 怎么装
 
-想看每个版本改了什么，去 [Releases 页面](https://github.com/Ravens-sk/xique-tavern/releases)。
+1. 点上面的「下载电脑版」，得到一个 `xique-tavern.zip`
+2. 右键这个 zip →「属性」→ 勾上「解除锁定」→ 确定（这样 Windows 不会弹「已保护你的电脑」）
+3. 解压到任意文件夹
+4. 打开解压出来的 `喜鹊酒馆\01-程序\`，双击 `首次使用-解除拦截.bat`  
+   （它会自动解除锁定、装一个证书、启动酒馆）
+   - 也可以直接双击 `喜鹊酒馆.exe`，Windows 提示时点「仍要运行」
+5. 浏览器打开 `http://127.0.0.1:8787`
+6. 点左下「⚙ 模型与生成设置」→ 填模型地址和 API Key → 点「测试连接」→ 选一个模型
+7. 回到聊天界面，点左上「导入角色卡」，开始聊
+
+### 安卓手机版 怎么装
+
+1. 用手机点上面的「下载安卓版」，下载 `xique-tavern-android.apk`
+2. 在手机的文件管理/下载里点这个 apk 安装
+3. 手机提示「是否允许安装未知来源应用」时，选允许
+4. 打开桌面上的「喜鹊酒馆」图标（不用开电脑，App 自带服务）
+5. 点左下 `☰` →「⚙ 模型与生成设置」→ 填模型地址和 API Key → 选一个模型
+6. 回到聊天界面，点左上 `☰` →「导入角色卡」，开始聊
+
+> 手机上填的模型地址要手机能访问：云端 API 直接填官方地址；想连电脑上的 Magpie，就填电脑的局域网 IP（如 `http://192.168.1.20:3425`），且手机和电脑连同一个 WiFi。
 
 ## 这是什么
 
